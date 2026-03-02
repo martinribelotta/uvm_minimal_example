@@ -1,0 +1,24 @@
+# QuestaSim / ModelSim generated files
+work/
+transcript
+vsim.wlf
+wlft*/
+*.vstf
+
+# Questa optimized design cache
+_opt/
+
+# Modelsim ini (auto-generated, local paths inside)
+modelsim.ini
+
+# Questa temporary DPI compile artifacts
+/tmp/martin*/
+
+# Logs
+*.log
+
+# Editor / OS
+.vscode/
+*.swp
+*~
+.DS_Store
