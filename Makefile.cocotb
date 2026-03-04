@@ -1,0 +1,106 @@
+# =============================================================================
+# cocotb Testbench - Makefile
+#
+# This Makefile configures and runs the PWM testbench using cocotb.
+#
+# Usage:
+#   make          → compile and run simulation
+#   make sim      → same as above
+#   make clean    → remove generated artifacts
+#   make help     → show this help message
+# =============================================================================
+
+# Simulation variables (required by cocotb)
+export TOPLEVEL_LANG := verilog
+export VERILOG_SOURCES := $(PWD)/rtl/pwm.v $(PWD)/tb/tb_top.v
+export TOPLEVEL := tb_top
+export MODULE := pwm_test
+
+# Simulator selection (uncomment one)
+# For IUS/Xcelium: export SIM := ius
+# For Vivado: export SIM := vivado
+# For Questa/ModelSim: export SIM := questa
+# For open-source: export SIM := icarus (requires iverilog) or verilator
+export SIM := icarus
+
+# Python path for the test module
+export PYTHONPATH := $(PWD)/tb
+
+# cocotb library path (install with: pip install cocotb)
+COCOTB_INSTALLED := $(shell python3 -c "import cocotb; print(cocotb.__file__)" 2>/dev/null)
+
+# Compilation and simulation flags
+ifeq ($(SIM),icarus)
+	export COMPILE_ARGS := -g2009
+	VERILOG_SOURCES += 
+endif
+
+ifeq ($(SIM),questa)
+	# Questa-specific settings
+	export COMPILE_ARGS := 
+endif
+
+# Build directory
+BUILD_DIR := sim_build
+
+# Default target
+.PHONY: all sim compile clean help
+
+all: sim
+
+# =============================================================================
+# Simulation target
+# =============================================================================
+sim: $(BUILD_DIR)
+	@echo "Running PWM testbench with cocotb..."
+	@echo "Simulator: $(SIM)"
+	@echo "Testbench: pwm_test.py"
+	$(MAKE) -f $(shell cocotb-config --makefiles)/Makefile.sim
+
+# =============================================================================
+# Explicit compile target (for debugging)
+# =============================================================================
+compile: $(BUILD_DIR)
+	@echo "Compiling Verilog sources..."
+
+# =============================================================================
+# Clean target
+# =============================================================================
+clean:
+	@echo "Cleaning simulation artifacts..."
+	rm -rf $(BUILD_DIR)
+	rm -f results.xml
+	rm -f *.vvp
+	rm -rf work
+	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+	@echo "Clean complete"
+
+# =============================================================================
+# Help target
+# =============================================================================
+help:
+	@echo ""
+	@echo "PWM Testbench - cocotb Makefile"
+	@echo "================================"
+	@echo ""
+	@echo "Targets:"
+	@echo "  make sim       - Compile and run simulation (default)"
+	@echo "  make clean     - Remove generated artifacts"
+	@echo "  make help      - Show this help message"
+	@echo ""
+	@echo "Environment variables:"
+	@echo "  SIM            - Simulator (icarus, questa, xsim, vcs, etc.)"
+	@echo "  TOPLEVEL_LANG  - $(TOPLEVEL_LANG)"
+	@echo "  TOPLEVEL       - $(TOPLEVEL)"
+	@echo "  MODULE         - $(MODULE)"
+	@echo ""
+	@echo "Installation:"
+	@echo "  pip install cocotb"
+	@echo "  pip install cocotb-coverage (optional, for coverage reports)"
+	@echo ""
+
+# Create build directory if it doesn't exist
+$(BUILD_DIR):
+	@mkdir -p $(BUILD_DIR)
+
+.PHONY: all sim compile clean help

@@ -11,9 +11,6 @@ _opt/
 # Modelsim ini (auto-generated, local paths inside)
 modelsim.ini
 
-# Questa temporary DPI compile artifacts
-/tmp/martin*/
-
 # Logs
 *.log
 
@@ -22,3 +19,9 @@ modelsim.ini
 *.swp
 *~
 .DS_Store
+
+results.xml
+
+__pycache__/
+*.pyc
+sim_build/

@@ -1,118 +1,117 @@
 # =============================================================================
-# Minimal UVM Testbench - QuestaSim/Questa FSE Makefile
+# cocotb Testbench - Makefile
+#
+# This Makefile configures and runs the PWM testbench using cocotb.
 #
 # Usage:
-#   make          → compile + simulate (CLI mode)
+#   make          → compile and run simulation
 #   make sim      → same as above
-#   make gui      → compile + open waveform GUI
-#   make compile  → compile only
-#   make clean    → remove generated artefacts
+#   make clean    → remove generated artifacts
+#   make help     → show this help message
+#
+# Requirements:
+#   - cocotb:        pip install cocotb
+#   - Simulator:     icarus (iverilog), questa, xsim, vivado, etc.
 # =============================================================================
 
-# --- License ------------------------------------------------------------------
-export LM_LICENSE_FILE    := /home/martin/altera_pro/25.1.1/LR-290541_License.dat
-export SALT_LICENSE_SERVER := /home/martin/altera_pro/25.1.1/LR-290541_License.dat
+# === Project Paths ===
+RTL_DIR  := rtl
+TB_DIR   := tb
+WORK_DIR := sim_build
 
-# --- Tool paths ---------------------------------------------------------------
-QUESTA_HOME := /home/martin/altera_pro/25.1.1/questa_fse
-QUESTA_BIN  := $(QUESTA_HOME)/bin
+# === Source Files ===
+VERILOG_SOURCES := $(RTL_DIR)/pwm.v $(TB_DIR)/tb_top.v
+TEST_MODULE     := pwm_test
+TOPLEVEL        := tb_top
+TOPLEVEL_LANG   := verilog
 
-VLIB  := $(QUESTA_BIN)/vlib
-VMAP  := $(QUESTA_BIN)/vmap
-VLOG  := $(QUESTA_BIN)/vlog
-VSIM  := $(QUESTA_BIN)/vsim
+# === Simulator Configuration ===
+# Options: icarus, questa, xsim, vivado, vcs, ius
+SIM ?= icarus
 
-# --- UVM 1.2 paths ------------------------------------------------------------
-UVM_HOME := $(QUESTA_HOME)/verilog_src/uvm-1.2/src
-UVM_DPI  := $(QUESTA_HOME)/uvm-1.2/linux_x86_64/uvm_dpi
+# === Export for cocotb ===
+export VERILOG_SOURCES TOPLEVEL TOPLEVEL_LANG MODULE SIM
 
-# --- Project layout -----------------------------------------------------------
-RTL_DIR := rtl
-TB_DIR  := tb
-WORK    := work
+# === Compilation Flags ===
+ifeq ($(SIM),icarus)
+	export EXTRA_ARGS := -g2009
+	COMPILER := iverilog
+endif
 
-# --- Source lists -------------------------------------------------------------
-RTL_SRCS := $(RTL_DIR)/pwm.sv
-
-PKG_SRCS := $(TB_DIR)/pwm_pkg.sv
-
-TB_SRCS  := $(TB_DIR)/pwm_if.sv   \
-             $(TB_DIR)/tb_top.sv
-
-# --- Compile flags ------------------------------------------------------------
-VLOG_FLAGS := \
-    -sv                          \
-    -timescale 1ns/1ps           \
-    +incdir+$(UVM_HOME)          \
-    +incdir+$(TB_DIR)            \
-    -suppress 2181               \
-    -suppress 2583
-
-# --- Simulation flags (CLI) ---------------------------------------------------
-SIM_FLAGS := \
-    -c                           \
-    -sv_lib $(UVM_DPI)           \
-    +UVM_TESTNAME=pwm_test       \
-    +UVM_VERBOSITY=UVM_LOW       \
-    -do "run -all; quit -f"
-
-# --- Simulation flags (GUI) ---------------------------------------------------
-GUI_FLAGS := \
-    -gui                         \
-    -sv_lib $(UVM_DPI)           \
-    +UVM_TESTNAME=pwm_test       \
-    +UVM_VERBOSITY=UVM_MEDIUM
-
-# =============================================================================
-.PHONY: all compile sim gui clean help
+# === Targets ===
+.PHONY: all sim run compile clean help install-deps
 
 all: sim
 
-# -----------------------------------------------------------------------------
-# Create work library (only once)
-# -----------------------------------------------------------------------------
-$(WORK)/_info:
-	$(VLIB) $(WORK)
-	$(VMAP) work $(WORK)
+# Run simulation (primary target)
+sim: 
+	@mkdir -p $(WORK_DIR)
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo "PWM Testbench - cocotb Simulation"
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo "Simulator:    $(SIM)"
+	@echo "Test Module:  $(TEST_MODULE).py"
+	@echo "Sources:      $(VERILOG_SOURCES)"
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo ""
+	@cd $(TB_DIR) && cocotb-run -m $(TEST_MODULE)
 
-# -----------------------------------------------------------------------------
-# Compile: UVM package → RTL → Testbench
-# -----------------------------------------------------------------------------
-compile: $(WORK)/_info
-	$(VLOG) $(VLOG_FLAGS) $(UVM_HOME)/uvm_pkg.sv
-	$(VLOG) $(VLOG_FLAGS) $(PKG_SRCS)
-	$(VLOG) $(VLOG_FLAGS) $(RTL_SRCS) $(TB_SRCS)
+# Alias for sim
+run: sim
 
-# -----------------------------------------------------------------------------
-# Simulate (CLI)
-# -----------------------------------------------------------------------------
-sim: compile
-	$(VSIM) $(SIM_FLAGS) tb_top
+# Compile only (useful for checking syntax)
+compile:
+	@mkdir -p $(WORK_DIR)
+	@echo "Compiling Verilog files..."
+	$(COMPILER) -o $(WORK_DIR)/design.vvp $(VERILOG_SOURCES)
+	@echo "✓ Compilation successful"
 
-# -----------------------------------------------------------------------------
-# Simulate (GUI with waveforms)
-# -----------------------------------------------------------------------------
-gui: compile
-	$(VSIM) $(GUI_FLAGS) tb_top
-
-# -----------------------------------------------------------------------------
-# Clean generated artefacts
-# -----------------------------------------------------------------------------
+# Clean all generated files
 clean:
-	rm -rf $(WORK) transcript vsim.wlf *.log
+	@echo "Cleaning simulation artifacts..."
+	@rm -rf $(WORK_DIR)
+	@rm -f results.xml
+	@rm -f *.vvp
+	@rm -f *.vcd
+	@find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+	@find . -type f -name "*.pyc" -delete 2>/dev/null || true
+	@echo "✓ Clean complete"
 
-# -----------------------------------------------------------------------------
-# Help
-# -----------------------------------------------------------------------------
+# Install Python dependencies
+install-deps:
+	@echo "Installing Python dependencies..."
+	pip install cocotb
+	pip install cocotb-coverage
+	@echo "✓ Dependencies installed"
+
+# Display help
 help:
 	@echo ""
-	@echo "  Targets:"
-	@echo "    all      → compile + run simulation  (default)"
-	@echo "    compile  → compile RTL + testbench only"
-	@echo "    sim      → compile + simulate in CLI mode"
-	@echo "    gui      → compile + simulate with waveform GUI"
-	@echo "    clean    → remove work/, transcript, *.wlf, *.log"
+	@echo "╔════════════════════════════════════════════════════════════════════╗"
+	@echo "║             PWM Testbench - cocotb Makefile                        ║"
+	@echo "╚════════════════════════════════════════════════════════════════════╝"
 	@echo ""
-	@echo "  UVM test can be overridden at runtime:"
-	@echo "    make sim SIM_FLAGS+='+UVM_TESTNAME=my_test'"
+	@echo "TARGETS:"
+	@echo "  make sim            - Compile and run simulation (default)"
+	@echo "  make run            - Alias for 'sim'"
+	@echo "  make compile        - Compile only (check syntax)"
+	@echo "  make clean          - Remove generated artifacts"
+	@echo "  make install-deps   - Install required Python packages"
+	@echo "  make help           - Show this help message"
 	@echo ""
+	@echo "VARIABLES:"
+	@echo "  SIM=icarus          - Choose simulator (icarus, questa, xsim, vcs, ius)"
+	@echo "  WORK_DIR=$(WORK_DIR) - Build directory"
+	@echo ""
+	@echo "EXAMPLES:"
+	@echo "  make                - Run with default simulator (icarus)"
+	@echo "  make SIM=questa     - Run with Questa simulator"
+	@echo "  make clean sim      - Clean and run"
+	@echo ""
+	@echo "REQUIREMENTS:"
+	@echo "  ✓ cocotb:           pip install cocotb"
+	@echo "  ✓ Simulator:        iverilog (icarus), questa, xsim, etc."
+	@echo "  ✓ Python 3.6+       - Required by cocotb"
+	@echo ""
+
+.PHONY: all sim run compile clean install-deps help

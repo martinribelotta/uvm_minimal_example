@@ -1,14 +1,17 @@
-# UVM PWM Testbench — APB + Shadow Registers
+# PWM Testbench — APB + Shadow Registers (cocotb Migration)
 
-A **comprehensive UVM 1.2** testbench for a PWM peripheral with **APB slave interface**,
+A comprehensive testbench for a PWM peripheral with **APB slave interface**,
 **shadow registers**, and **functional verification**.
-Targets **Questa Intel FPGA Starter Edition (FSE)** / QuestaSim.
+
+> **Note**: This project has been **migrated from UVM/SystemVerilog to cocotb/Verilog**.
+> For the original UVM version, see the git history or `Makefile.old`.
+> For detailed migration docs, see [`README_COCOTB.md`](README_COCOTB.md).
 
 ---
 
-## 📚 Educational Purpose
+## 📚 Overview
 
-This testbench demonstrates **UVM best practices** for hardware verification:
+This testbench demonstrates **hardware verification best practices** using cocotb:
 
 - ✅ **Architectural clarity**: Agent → Environment → Test hierarchy
 - ✅ **Reusable components**: Decoupled Driver, Monitor, Scoreboard
@@ -48,53 +51,37 @@ User writes CTRL[1]→ period_active = period_shadow
 
 ```
 .
-├── Makefile              ← Build targets: compile, sim, gui, clean
-├── modelsim.ini          ← QuestaSim configuration
-├── rtl/
-│   └── pwm.sv            ← DUT: APB PWM with shadow registers + logic
+├── Makefile              ← Build targets: sim, compile, clean, install-deps
+├── verify_setup.py       ← Check installation dependencies
+├── README_COCOTB.md      ← Detailed migration documentation
 │
-└── tb/                   ← Complete UVM testbench
-    ├── pwm_if.sv         ← Virtual interface (clocking blocks, modports)
-    ├── pwm_pkg.sv        ← UVM package (constants, typedefs, includes)
+├── rtl/
+│   ├── pwm.v             ← DUT: APB PWM with shadow registers (Verilog)
+│   └── pwm.sv            ← Original SystemVerilog (deprecated)
+│
+└── tb/                   ← cocotb Testbench
+    ├── pwm_test.py       ← Main test: 3 phases (config, running, random)
+    ├── tb_top.v          ← Top-level wrapper (Verilog)
+    ├── cocotbfile.py     ← cocotb configuration
     │
-    ├── pwm_seq_item.sv   ← Sequence item (APB transaction)
-    ├── pwm_sequence.sv   ← Sequences: write, read, config, random
-    ├── pwm_driver.sv     ← APB BFM (SETUP → ACCESS → IDLE protocol)
-    ├── pwm_monitor.sv    ← Passive observer (captures all transactions)
-    ├── pwm_scoreboard.sv ← Register reference model + verification
-    ├── pwm_coverage.sv   ← Functional coverage (NEW)
-    │
-    ├── pwm_agent.sv      ← Agent (driver + monitor + sequencer)
-    ├── pwm_env.sv        ← Environment (agent + scoreboard)
-    │
-    ├── pwm_test.sv       ← Base test (config + observation + random)
-    ├── pwm_test_corner_cases.sv     ← Corner case tests (NEW)
-    ├── pwm_test_error_handling.sv   ← Error handling tests (NEW)
-    │
-    └── tb_top.sv         ← Testbench top-level module
+    └── [legacy UVM files - no longer needed]
+        ├── pwm_if.sv
+        ├── pwm_pkg.sv
+        ├── pwm_seq_item.sv
+        ├── pwm_sequence.sv
+        ├── pwm_driver.sv
+        ├── pwm_monitor.sv
+        ├── pwm_scoreboard.sv
+        ├── pwm_agent.sv
+        ├── pwm_env.sv
+        ├── pwm_test.sv
+        ├── pwm_test_corner_cases.sv
+        ├── pwm_test_error_handling.sv
+        └── tb_top.sv
+
+sim_build/               ← Build artifacts (generated)
 ```
 
----
-
-## Tests Included
-
-### 1. `pwm_test` (Base Test)
-
-Three-phase verification:
-
-- **Phase 1 – Configuration & Readback**  
-  Write `PERIOD=99`, `DUTY=50`, `CTRL=0x3` (ENABLE+UPDATE).  
-  Read back all registers; scoreboard verifies values.
-
-- **Phase 2 – Running Observation**  
-  Poll `STATUS` while PWM is running, then disable and verify shutdown.
-
-- **Phase 3 – Random Stress**  
-  40 randomized APB transactions; scoreboard checks every readback.
-
-### 2. `pwm_test_corner_cases` (NEW — 5 Test Cases)
-
-| Test | Scenario | Expected Behavior |
 |------|----------|-------------------|
 | Min values | PERIOD=0, DUTY=0 | 1-cycle waveform, PWM off |
 | Max values | PERIOD=0xFFFF...., DUTY=0xFFFF.... | Very long periods, PWM on |

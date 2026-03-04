@@ -26,64 +26,67 @@
 //   pwm_out = 0  otherwise
 //   Total period = (period_active + 1) clock cycles.
 // =============================================================================
+
 `timescale 1ns/1ps
 
 module pwm #(
-    parameter int DATA_WIDTH = 32,
-    parameter int ADDR_WIDTH = 4
+    parameter integer DATA_WIDTH = 32,
+    parameter integer ADDR_WIDTH = 4
 )(
     // APB interface
-    input  logic                  clk_i,
-    input  logic                  rst_ni,
-    input  logic                  psel_i,
-    input  logic                  penable_i,
-    input  logic                  pwrite_i,
-    input  logic [ADDR_WIDTH-1:0] paddr_i,
-    input  logic [DATA_WIDTH-1:0] pwdata_i,
-    output logic [DATA_WIDTH-1:0] prdata_o,
-    output logic                  pready_o,
-    output logic                  pslverr_o,
+    input  wire                  clk_i,
+    input  wire                  rst_ni,
+    input  wire                  psel_i,
+    input  wire                  penable_i,
+    input  wire                  pwrite_i,
+    input  wire [ADDR_WIDTH-1:0] paddr_i,
+    input  wire [DATA_WIDTH-1:0] pwdata_i,
+    output wire [DATA_WIDTH-1:0] prdata_o,
+    output wire                  pready_o,
+    output wire                  pslverr_o,
 
     // PWM output
-    output logic                  pwm_o
+    output wire                  pwm_o
 );
 
     // -------------------------------------------------------------------------
     // Register byte addresses
     // -------------------------------------------------------------------------
-    localparam logic [ADDR_WIDTH-1:0] ADDR_PERIOD = 4'h0;
-    localparam logic [ADDR_WIDTH-1:0] ADDR_DUTY   = 4'h4;
-    localparam logic [ADDR_WIDTH-1:0] ADDR_CTRL   = 4'h8;
-    localparam logic [ADDR_WIDTH-1:0] ADDR_STATUS = 4'hC;
+    localparam ADDR_PERIOD = 4'h0;
+    localparam ADDR_DUTY   = 4'h4;
+    localparam ADDR_CTRL   = 4'h8;
+    localparam ADDR_STATUS = 4'hC;
 
     // -------------------------------------------------------------------------
     // Shadow registers  (APB-visible)
     // -------------------------------------------------------------------------
-    logic [DATA_WIDTH-1:0] period_shadow;
-    logic [DATA_WIDTH-1:0] duty_shadow;
-    logic                  ctrl_enable;
+    reg [DATA_WIDTH-1:0] period_shadow;
+    reg [DATA_WIDTH-1:0] duty_shadow;
+    reg                  ctrl_enable;
 
     // -------------------------------------------------------------------------
     // Active registers  (drive the PWM counter)
     // -------------------------------------------------------------------------
-    logic [DATA_WIDTH-1:0] period_active;
-    logic [DATA_WIDTH-1:0] duty_active;
+    reg [DATA_WIDTH-1:0] period_active;
+    reg [DATA_WIDTH-1:0] duty_active;
 
     // -------------------------------------------------------------------------
     // PWM counter
     // -------------------------------------------------------------------------
-    logic [DATA_WIDTH-1:0] counter;
+    reg [DATA_WIDTH-1:0] counter;
+    reg                  pwm_out;
 
     // -------------------------------------------------------------------------
     // APB handshake – zero wait-state slave
     // -------------------------------------------------------------------------
     assign pready_o  = 1'b1;
     assign pslverr_o = 1'b0;
+    assign pwm_o     = pwm_out;
 
     // -------------------------------------------------------------------------
     // APB write + shadow / control logic
     // -------------------------------------------------------------------------
-    always_ff @(posedge clk_i or negedge rst_ni) begin
+    always @(posedge clk_i or negedge rst_ni) begin
         if (!rst_ni) begin
             period_shadow <= 32'd255;
             duty_shadow   <= 32'd127;
@@ -115,32 +118,35 @@ module pwm #(
     // -------------------------------------------------------------------------
     // APB read  (fully combinational)
     // -------------------------------------------------------------------------
-    always_comb begin
+    reg [DATA_WIDTH-1:0] prdata;
+    assign prdata_o = prdata;
+
+    always @(*) begin
         case (paddr_i)
-            ADDR_PERIOD: prdata_o = period_shadow;
-            ADDR_DUTY:   prdata_o = duty_shadow;
-            ADDR_CTRL:   prdata_o = {{(DATA_WIDTH-2){1'b0}}, 1'b0, ctrl_enable};
-            ADDR_STATUS: prdata_o = {{(DATA_WIDTH-1){1'b0}}, pwm_o};
-            default:     prdata_o = '0;
+            ADDR_PERIOD: prdata = period_shadow;
+            ADDR_DUTY:   prdata = duty_shadow;
+            ADDR_CTRL:   prdata = {{(DATA_WIDTH-1){1'b0}}, ctrl_enable};
+            ADDR_STATUS: prdata = {{(DATA_WIDTH-1){1'b0}}, pwm_out};
+            default:     prdata = {DATA_WIDTH{1'b0}};
         endcase
     end
 
     // -------------------------------------------------------------------------
     // PWM counter and output generation
     // -------------------------------------------------------------------------
-    always_ff @(posedge clk_i or negedge rst_ni) begin
+    always @(posedge clk_i or negedge rst_ni) begin
         if (!rst_ni) begin
-            counter <= '0;
-            pwm_o <= 1'b0;
+            counter <= {DATA_WIDTH{1'b0}};
+            pwm_out <= 1'b0;
         end else if (ctrl_enable) begin
             if (counter >= period_active)
-                counter <= '0;
+                counter <= {DATA_WIDTH{1'b0}};
             else
                 counter <= counter + 1'b1;
-            pwm_o <= (counter < duty_active) ? 1'b1 : 1'b0;
+            pwm_out <= (counter < duty_active) ? 1'b1 : 1'b0;
         end else begin
-            counter <= '0;
-            pwm_o <= 1'b0;
+            counter <= {DATA_WIDTH{1'b0}};
+            pwm_out <= 1'b0;
         end
     end
 
